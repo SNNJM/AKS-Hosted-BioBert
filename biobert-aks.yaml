@@ -1,0 +1,73 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: smart-detailing-biobert-local
+  namespace: smart-detailing-dev
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: smart-detailing-biobert-local
+  template:
+    metadata:
+      labels:
+        app: smart-detailing-biobert-local
+    spec:
+      containers:
+        - name: biobert
+          image: smartpharma.azurecr.io/smart-detailing-biobert:local-poc1
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8000
+          env:
+            - name: TORCH_NUM_THREADS
+              value: "1"
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "1Gi"
+            limits:
+              cpu: "1500m"
+              memory: "3Gi"
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            periodSeconds: 10
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            periodSeconds: 20
+            failureThreshold: 3
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: biobert-service
+  namespace: smart-detailing-dev
+spec:
+  type: ClusterIP
+  selector:
+    app: smart-detailing-biobert-local
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
+      protocol: TCP
